@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.15)
+project(Sokoban CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+add_executable(sokoban main.cpp)
+
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(NCURSES QUIET IMPORTED_TARGET ncursesw)
+    if(NOT NCURSES_FOUND)
+        pkg_check_modules(NCURSES REQUIRED IMPORTED_TARGET ncurses)
+    endif()
+    target_link_libraries(sokoban PRIVATE PkgConfig::NCURSES)
+else()
+    set(CURSES_NEED_NCURSES TRUE)
+    find_package(Curses REQUIRED)
+    target_include_directories(sokoban PRIVATE ${CURSES_INCLUDE_DIRS})
+    target_link_libraries(sokoban PRIVATE ${CURSES_LIBRARIES})
+endif()
