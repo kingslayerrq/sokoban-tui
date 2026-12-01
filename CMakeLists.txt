@@ -4,7 +4,23 @@ project(Sokoban CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(sokoban main.cpp)
+# --- 1. Core Static Library (No ncurses allowed here) ---
+add_library(core STATIC
+    src/core/Position.cpp
+)
+
+target_include_directories(core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_options(core PRIVATE -Wall -Wextra)
+
+# --- 2. Sokoban Executable ---
+add_executable(sokoban
+    src/main.cpp
+)
+
+target_compile_options(sokoban PRIVATE -Wall -Wextra)
 
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
@@ -12,10 +28,10 @@ if(PkgConfig_FOUND)
     if(NOT NCURSES_FOUND)
         pkg_check_modules(NCURSES REQUIRED IMPORTED_TARGET ncurses)
     endif()
-    target_link_libraries(sokoban PRIVATE PkgConfig::NCURSES)
+    target_link_libraries(sokoban PRIVATE core PkgConfig::NCURSES)
 else()
     set(CURSES_NEED_NCURSES TRUE)
     find_package(Curses REQUIRED)
     target_include_directories(sokoban PRIVATE ${CURSES_INCLUDE_DIRS})
-    target_link_libraries(sokoban PRIVATE ${CURSES_LIBRARIES})
+    target_link_libraries(sokoban PRIVATE core ${CURSES_LIBRARIES})
 endif()
