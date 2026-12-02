@@ -7,6 +7,12 @@ Position& Position::operator+=(const Position& rhs) {
     return *this;
 }
 
+Position& Position::operator-=(const Position& rhs) {
+    this->col -= rhs.col;
+    this->row -= rhs.row;
+    return *this;
+}
+
 Position operator+(const Position& lhs, const Position& rhs) {
     return Position(lhs.getRow() + rhs.getRow(), lhs.getCol() + rhs.getCol());
 }
@@ -20,7 +26,7 @@ bool operator!=(const Position& lhs, const Position& rhs) {
 }
 
 std::ostream& operator<<(std::ostream& os, const Position& pos) {
-    os<<"("<<pos.getRow()<<", "<<pos.getCol()<<")";
+    os << "(" << pos.getRow() << ", " << pos.getCol() << ")";
     return os;
 }
 
@@ -39,4 +45,5 @@ Position toDelta(Direction dir) {
         return Position(0, 0);
     }
     assert(false);
+    return Position();
 }

@@ -1,17 +1,29 @@
 #pragma once
 #include <cstddef>
 #include <vector>
+#include <optional>
 #include <string>
-#include <unordered_set>
 #include "Position.h"
 #include "Move.h"
 
 enum class Tile {
     Floor,
     Wall,
-    Goal,
-    None
+    Goal
 };
+
+inline std::ostream& operator<<(std::ostream& os, Tile tile) {
+    switch (tile) {
+        case Tile::Floor: 
+            return os << "Floor";
+        case Tile::Wall:  
+            return os << "Wall";
+        case Tile::Goal:  
+            return os << "Goal";
+        default:          
+            return os << "Unknown";
+    }
+}
 
 class Level {
     private:
@@ -20,7 +32,6 @@ class Level {
         std::vector<Tile> grid;
         std::vector<Position> boxPositions;
         Position playerPosition;
-        static const std::unordered_set<char> validChars;
 
     public:
         Level():rows(0), cols(0), playerPosition(Position()) {};
@@ -44,9 +55,17 @@ class Level {
         bool isSolved() const;
 
     private:
+        /// @brief Validate and builds the level, called by constructor
+        /// @param lines 
+        /// @return if the input is valid level and builds it
         bool parse(const std::vector<std::string>& lines);
+        void resetLevel();
         /// @brief Take a position and convert to grid index
         /// @param pos reference to a Position constant
         /// @return size_t
-        std::size_t index(const Position& pos) const;
+        std::size_t gridIndex(const Position& pos) const;
+        /// @brief Take a position and return the index in boxPositions if matches a box position
+        /// @param pos 
+        /// @return std::optional<std::size_t>
+        std::optional<std::size_t> boxIndex(const Position& pos) const;
 };

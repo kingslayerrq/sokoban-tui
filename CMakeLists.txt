@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # --- 1. Core Static Library (No ncurses allowed here) ---
 add_library(core STATIC
     src/core/Position.cpp
+    src/core/Level.cpp
 )
 
 target_include_directories(core PUBLIC

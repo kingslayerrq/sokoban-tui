@@ -29,9 +29,10 @@ public:
         return col;
     };
     Position &operator+=(const Position &rhs);
+    Position &operator-=(const Position &rhs);
 };
 Position operator+(const Position &lhs, const Position &rhs);
 bool operator==(const Position &lhs, const Position &rhs);
-bool operator!=(const Position &lhs, const Position &pos);
+bool operator!=(const Position &lhs, const Position &rhs);
 std::ostream &operator<<(std::ostream &os, const Position &pos);
 Position toDelta(Direction dir);
