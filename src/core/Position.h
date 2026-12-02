@@ -10,6 +10,42 @@ enum class Direction
     None
 };
 
+/// @brief char to Direction
+/// @param c 
+/// @return Direction
+constexpr Direction toDirection(char c) {
+    switch (c) {
+        case 'u': case 'U':
+            return Direction::Up;
+        case 'd': case 'D':
+            return Direction::Down;
+        case 'l': case 'L':
+            return Direction::Left;
+        case 'r': case 'R':
+            return Direction::Right;
+        default:
+            return Direction::None;
+    }
+}
+
+/// @brief Direction to char
+/// @param dir 
+/// @return char
+constexpr char toChar(Direction dir) {
+    switch (dir) {
+        case Direction::Up:
+            return 'u';
+        case Direction::Down:
+            return 'd';
+        case Direction::Left:
+            return 'l';
+        case Direction::Right:
+            return 'r';
+        default:
+            return ' ';
+    }
+}
+
 class Position
 {
 private:

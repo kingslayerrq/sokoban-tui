@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(core STATIC
     src/core/Position.cpp
     src/core/Level.cpp
+    src/core/Game.cpp
 )
 
 target_include_directories(core PUBLIC

@@ -1,0 +1,137 @@
+#include "Game.h"
+#include "Level.h"
+#include "Move.h"
+#include <string>
+#include <iostream>
+#include <fstream>
+#include <stdexcept>
+
+#pragma region Level Control
+bool Game::loadLevel(int index) {
+    Level lvl = Level();
+    if (lvl.loadFromFile(Level::levelPath(index))) {
+        level = lvl;
+        currentLvlIdx = index;
+        moveHistory.clear();
+        return true;
+    }
+    return false;
+}
+
+void Game::restart() {
+    loadLevel(currentLvlIdx);
+}
+
+bool Game::nextLevel() {
+    return loadLevel(currentLvlIdx+1);
+}
+#pragma endregion
+
+#pragma region Play Func
+bool Game::move(Direction dir) {
+    // early return when level is solved
+    if (isWon()) 
+        return false;
+    // !! create on stack
+    Move move = Move {
+        dir,
+        false
+    };
+    bool didMove = level.tryMove(dir, move);
+    if (didMove) {
+        moveHistory.push(move);
+    }
+    return didMove;
+}
+
+bool Game::undo() {
+    if (moveHistory.empty()) {
+        return false;
+    }
+    level.undo(moveHistory.top());
+    moveHistory.pop();
+    return true;
+}
+#pragma endregion
+
+#pragma region Const Queries
+bool Game::isWon() const {
+    return level.isSolved();
+}
+
+int Game::moveCount() const {
+    return static_cast<int>(moveHistory.getSize());
+}
+
+const Level& Game::getLevel() const {
+    return level;
+}
+
+int Game::getLevelIdx() const {
+    return currentLvlIdx;
+}
+#pragma endregion
+
+#pragma region Save and Load
+bool Game::save(const std::string& path) const {
+    std::ofstream file(path);
+
+    if (!file.is_open()) 
+        return false;
+
+    // First line: level index
+    file << currentLvlIdx << "\n";
+    // Second line: move history(oldest-> newest)
+    file << moveHistory << "\n";
+
+    if (!file)
+        return false;
+
+    return true;
+}
+
+bool Game::load(const std::string& path) {
+    std::ifstream file(path);
+
+    if (!file) 
+        return false;
+    
+    // level index
+    std::string line1;
+    if (!std::getline(file, line1)) {
+        return false;
+    }
+
+    // temp level idx before verified
+    int loadedLvlIdx = 0;
+    try {
+        loadedLvlIdx = std::stoi(line1);
+    } 
+    catch (const std::exception&) {
+        return false;
+    }
+  
+    // load the level locally before assigning
+    Game localGame;
+    if (!localGame.loadLevel(loadedLvlIdx)) {
+        return false;
+    }
+
+    // move history
+    std::string line2;
+    if (std::getline(file, line2)) {
+        if (!line2.empty() && line2.back() == '\r') {
+            line2.pop_back();
+        }
+        for (const char& c:line2) {
+            bool replayedMove = localGame.move(toDirection(c));
+            if (!replayedMove) {
+                return false;
+            }
+        }
+    }
+    // assign when verified
+    *this = localGame;
+    return true;
+}
+#pragma endregion

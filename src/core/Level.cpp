@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cassert>
 #include <sstream>
+#include <filesystem>
 
 
 #pragma region Helpers
@@ -205,6 +206,12 @@ bool Level::loadFromFile(const std::string &path)
     bool isValid = parse(contents);
     return isValid;
 };
+
+// !! omit static
+std::string Level::levelPath(int idx) {
+    std::filesystem::path p = std::filesystem::path("levels") / ("level" + std::to_string(idx) + ".txt");
+    return p.string();
+}
 
 bool Level::tryMove(Direction dir, Move &out)
 {

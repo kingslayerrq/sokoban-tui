@@ -38,6 +38,10 @@ class Level {
         explicit Level(const std::vector<std::string>& lines);
 
         bool loadFromFile(const std::string& path);
+        /// @brief form a level filepath given an index
+        /// @param idx 
+        /// @return filepath string
+        static std::string levelPath(int idx);
 
         bool tryMove(Direction dir, Move& out);
         void undo(const Move& move);
