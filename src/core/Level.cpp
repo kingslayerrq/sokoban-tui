@@ -87,7 +87,7 @@ bool Level::parse(const std::vector<std::string> &lines)
                     boxPositions.push_back(pos);
                     ++boxCount;
                     break;
-                case 'B':
+                case '*':
                     grid[idx] = Tile::Goal;
                     boxPositions.push_back(pos);
                     ++goalCount;

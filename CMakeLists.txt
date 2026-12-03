@@ -20,6 +20,9 @@ target_compile_options(core PRIVATE -Wall -Wextra)
 # --- 2. Sokoban Executable ---
 add_executable(sokoban
     src/main.cpp
+    src/ui/MenuScreen.cpp
+    src/ui/PlayScreen.cpp
+    src/ui/WinScreen.cpp
 )
 
 target_compile_options(sokoban PRIVATE -Wall -Wextra)

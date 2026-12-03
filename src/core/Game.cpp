@@ -5,6 +5,11 @@
 #include <iostream>
 #include <fstream>
 #include <stdexcept>
+#include <filesystem>
+#include <system_error>
+
+const std::string Game::GameTitle = "SOKOBAN";
+const std::string Game::SavePath = "gamesave.txt";
 
 #pragma region Level Control
 bool Game::loadLevel(int index) {
@@ -55,6 +60,14 @@ bool Game::undo() {
 #pragma endregion
 
 #pragma region Const Queries
+bool Game::hasSave() {
+    std::error_code ec;
+    return std::filesystem::exists(Game::SavePath, ec);
+}
+bool Game::hasNextLevel() const {
+    std::error_code ec;
+    return std::filesystem::exists(Level::levelPath(currentLvlIdx+1), ec);
+}
 bool Game::isWon() const {
     return level.isSolved();
 }
@@ -134,4 +147,10 @@ bool Game::load(const std::string& path) {
     *this = localGame;
     return true;
 }
+
+bool Game::deleteSave(const std::string& path) {
+    std::error_code ec;
+    return std::filesystem::remove(path, ec);
+}
+
 #pragma endregion

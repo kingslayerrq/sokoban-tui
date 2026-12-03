@@ -2,6 +2,7 @@
 #include "Level.h"
 #include "LinkedStack.h"
 #include "Move.h"
+#include <string>
 
 class Game
 {
@@ -11,7 +12,11 @@ private:
     int currentLvlIdx;
 
 public:
+    static const std::string GameTitle;
+    static const std::string SavePath;
     Game():currentLvlIdx(0) {};
+    /// @brief sets the level index, not loading the level
+    /// @param lvlIdx 
     explicit Game(int lvlIdx):currentLvlIdx(lvlIdx) {};
 
 
@@ -38,6 +43,8 @@ public:
 #pragma endregion
 
 #pragma region Const Queries
+    static bool hasSave();
+    bool hasNextLevel() const;
     /// @brief Calls level.isSolved()
     /// @return whether the level is solved
     bool isWon() const;
@@ -62,6 +69,7 @@ public:
     /// @param path 
     /// @return If a letter is unknown or any move returns false, the save is corrupt: return false.
     bool load(const std::string& path);
+    static bool deleteSave(const std::string& path);
 #pragma endregion
 };
 
