@@ -28,8 +28,9 @@ when every crate is on its mark.
   recompiling.
 - Unlimited undo, one move at a time, back to the start of the level.
 - Restart the current level at any time.
-- Save and continue: progress is written to `gamesave.txt` and restored from the
-  menu, including the moves made so far in the current level.
+- Save and continue: progress is written to a save file in your user data folder
+  and restored from the menu, including the moves made so far in the current
+  level.
 - Menu, play and win screens drawn with ncurses, with a move counter.
 
 ## How to play
@@ -83,18 +84,26 @@ follow, using the symbols above:
 ```
 
 A level needs exactly one player, at least one box, and as many goals as boxes.
-The file must not end with an empty line.
+Blank lines after the last row are ignored.
 
 ## Download
 
 Tagged versions are built for Windows, Linux and macOS and attached to the
-[Releases](https://github.com/kingslayerrq/sokoban-tui/releases) page. Unzip,
-then start the game from inside the unzipped folder, because it looks for
-`levels/` in the current directory:
+[Releases](https://github.com/kingslayerrq/sokoban-tui/releases) page. Unzip
+and keep `levels/` next to the executable; the game finds it there whichever
+directory it is started from:
 
 - Windows: double-click `sokoban.exe`, or run it from Windows Terminal,
   PowerShell or cmd.
-- Linux and macOS: `cd` into the folder and run `./sokoban`.
+- Linux and macOS: run `./sokoban` in a terminal.
+
+The save file is kept per user, outside the game folder:
+
+| Platform | Save file |
+|---|---|
+| Windows | `%APPDATA%\sokoban-tui\gamesave.txt` |
+| macOS | `~/Library/Application Support/sokoban-tui/gamesave.txt` |
+| Linux | `$XDG_DATA_HOME/sokoban-tui/gamesave.txt`, or `~/.local/share/sokoban-tui/gamesave.txt` |
 
 ## Building from source
 
@@ -115,8 +124,9 @@ make run      # build and start the game
 make clean    # remove obj/ and bin/
 ```
 
-The game looks for `levels/` and writes `gamesave.txt` in the current directory,
-so start it from the repository root (`make run` does).
+The game looks for `levels/` next to the executable, then one folder above it
+(which is where `bin/sokoban` finds the repository's `levels/`), then in the
+current directory.
 
 Windows notes:
 
@@ -141,6 +151,7 @@ A `CMakeLists.txt` is also provided as an alternative to the Makefile.
 ```
 src/core/   game rules, no ncurses: Position, Level, Move, LinkedStack, Game
 src/ui/     ncurses screens: Screen (abstract), MenuScreen, PlayScreen, WinScreen
+src/platform/  where the levels folder and the save file live on each OS
 src/main.cpp
 levels/     level files
 .github/    CI and release workflows, and the scripts they run
@@ -174,7 +185,8 @@ Every push and pull request is built on Linux, macOS and Windows (MSYS2 UCRT64),
 and with CMake. On Linux the game is also built with AddressSanitizer and
 UndefinedBehaviorSanitizer and played through a pseudo-terminal by
 `.github/scripts/smoke-test.sh`: new game, a few moves, undo, restart, save and
-quit. Pushing a `v*` tag builds all three platforms and publishes them as a
+quit, started from an unrelated directory in both the repository layout and the
+release-zip layout. Pushing a `v*` tag builds all three platforms and publishes them as a
 release.
 
 ## About

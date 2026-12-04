@@ -7,7 +7,8 @@
 #   make STATIC=1    Windows: link statically so the .exe runs without MSYS2
 #
 # The game logic in src/core is compiled into a static library (libcore.a),
-# which is then linked into the executable with the ncurses UI in src/ui.
+# which is then linked into the executable with the ncurses UI in src/ui and
+# the operating-system path lookups in src/platform.
 
 CXX      ?= g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -g -Isrc -MMD -MP
@@ -94,7 +95,7 @@ CURSES_CFLAGS := $(patsubst -I%,-isystem %,$(CURSES_CFLAGS))
 # -------------------------------------------------------------------- files --
 
 CORE_SRCS := $(wildcard src/core/*.cpp)
-APP_SRCS  := src/main.cpp $(wildcard src/ui/*.cpp)
+APP_SRCS  := src/main.cpp $(wildcard src/ui/*.cpp) $(wildcard src/platform/*.cpp)
 CORE_OBJS := $(CORE_SRCS:src/%.cpp=$(OBJ_DIR)/%.o)
 APP_OBJS  := $(APP_SRCS:src/%.cpp=$(OBJ_DIR)/%.o)
 DEPS      := $(CORE_OBJS:.o=.d) $(APP_OBJS:.o=.d)
@@ -119,7 +120,8 @@ $(OBJ_DIR)/%.o: src/%.cpp
 	@$(call mkdir_p,$(patsubst %/,%,$(dir $@)))
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-# The game looks for levels/ in the current directory, so run from here.
+# The game finds levels/ from its own location (bin/ is one folder below it),
+# so it also starts correctly from any other directory.
 run: $(TARGET)
 	$(RUN)
 

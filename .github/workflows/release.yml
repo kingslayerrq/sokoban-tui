@@ -64,8 +64,8 @@ jobs:
         name: Check the exe needs no MSYS2 DLLs
         run: bash .github/scripts/check-static-exe.sh bin/sokoban.exe
 
-      # The game looks for levels/ next to where it is started, so the zip
-      # holds one folder with the executable and levels/ side by side.
+      # The game looks for levels/ next to its executable, so the zip holds
+      # one folder with the executable and levels/ side by side.
       - name: Package
         run: |
           dir="sokoban-${{ github.ref_name }}-${{ matrix.name }}"

@@ -9,12 +9,16 @@
 #include <system_error>
 
 const std::string Game::GameTitle = "SOKOBAN";
-const std::string Game::SavePath = "gamesave.txt";
+std::filesystem::path Game::SavePath = "gamesave.txt";
 
 #pragma region Level Control
+void Game::setLevelsDir(const std::filesystem::path& dir) {
+    levelsDir = dir;
+}
+
 bool Game::loadLevel(int index) {
     Level lvl = Level();
-    if (lvl.loadFromFile(Level::levelPath(index))) {
+    if (lvl.loadFromFile(Level::levelPath(levelsDir, index))) {
         level = lvl;
         currentLvlIdx = index;
         moveHistory.clear();
@@ -66,7 +70,7 @@ bool Game::hasSave() {
 }
 bool Game::hasNextLevel() const {
     std::error_code ec;
-    return std::filesystem::exists(Level::levelPath(currentLvlIdx+1), ec);
+    return std::filesystem::exists(Level::levelPath(levelsDir, currentLvlIdx+1), ec);
 }
 bool Game::isWon() const {
     return level.isSolved();
@@ -86,7 +90,7 @@ int Game::getLevelIdx() const {
 #pragma endregion
 
 #pragma region Save and Load
-bool Game::save(const std::string& path) const {
+bool Game::save(const std::filesystem::path& path) const {
     std::ofstream file(path);
 
     if (!file.is_open()) 
@@ -103,7 +107,7 @@ bool Game::save(const std::string& path) const {
     return true;
 }
 
-bool Game::load(const std::string& path) {
+bool Game::load(const std::filesystem::path& path) {
     std::ifstream file(path);
 
     if (!file) 
@@ -126,6 +130,8 @@ bool Game::load(const std::string& path) {
   
     // load the level locally before assigning
     Game localGame;
+    // the copy must read levels from the same folder as this game
+    localGame.setLevelsDir(levelsDir);
     if (!localGame.loadLevel(loadedLvlIdx)) {
         return false;
     }
@@ -148,7 +154,7 @@ bool Game::load(const std::string& path) {
     return true;
 }
 
-bool Game::deleteSave(const std::string& path) {
+bool Game::deleteSave(const std::filesystem::path& path) {
     std::error_code ec;
     return std::filesystem::remove(path, ec);
 }

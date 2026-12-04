@@ -23,6 +23,7 @@ add_executable(sokoban
     src/ui/MenuScreen.cpp
     src/ui/PlayScreen.cpp
     src/ui/WinScreen.cpp
+    src/platform/Paths.cpp
 )
 
 target_compile_options(sokoban PRIVATE -Wall -Wextra)

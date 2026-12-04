@@ -44,8 +44,16 @@ bool Level::parse(const std::vector<std::string> &lines)
     int r, c;
     if (!(iss >> r >> c) || r <= 0 || c <= 0)
         return false;
-    if (r + 1 != static_cast<int>(lines.size()))
+    // header line + r rows
+    const std::size_t expectedLines = static_cast<std::size_t>(r) + 1;
+    if (lines.size() < expectedLines)
         return false;
+    // anything after the last row must be blank, e.g. a trailing empty line
+    for (std::size_t i = expectedLines; i < lines.size(); ++i)
+    {
+        if (lines[i].find_first_not_of(" \t") != std::string::npos)
+            return false;
+    }
 
     bool isValid = true;
     int playerCount = 0;
@@ -180,7 +188,7 @@ bool Level::isSolved() const
 
 #pragma endregion
 
-bool Level::loadFromFile(const std::string &path)
+bool Level::loadFromFile(const std::filesystem::path &path)
 {
     std::ifstream file(path);
 
@@ -208,9 +216,8 @@ bool Level::loadFromFile(const std::string &path)
 };
 
 // !! omit static
-std::string Level::levelPath(int idx) {
-    std::filesystem::path p = std::filesystem::path("levels") / ("level" + std::to_string(idx) + ".txt");
-    return p.string();
+std::filesystem::path Level::levelPath(const std::filesystem::path &dir, int idx) {
+    return dir / ("level" + std::to_string(idx) + ".txt");
 }
 
 bool Level::tryMove(Direction dir, Move &out)
