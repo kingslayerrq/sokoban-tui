@@ -2,6 +2,7 @@
 #include "Level.h"
 #include "LinkedStack.h"
 #include "Move.h"
+#include <filesystem>
 #include <string>
 
 class Game
@@ -10,14 +11,23 @@ private:
     Level level;
     LinkedStack<Move> moveHistory;
     int currentLvlIdx;
+    /// folder the level files are read from
+    std::filesystem::path levelsDir;
 
 public:
     static const std::string GameTitle;
-    static const std::string SavePath;
-    Game():currentLvlIdx(0) {};
+    /// @brief where the save file lives. Defaults to "gamesave.txt" in the
+    /// current directory; main() points it at the per-user data folder.
+    static std::filesystem::path SavePath;
+    Game():currentLvlIdx(0), levelsDir("levels") {};
     /// @brief sets the level index, not loading the level
-    /// @param lvlIdx 
-    explicit Game(int lvlIdx):currentLvlIdx(lvlIdx) {};
+    /// @param lvlIdx
+    explicit Game(int lvlIdx):currentLvlIdx(lvlIdx), levelsDir("levels") {};
+
+    /// @brief sets the folder levels are loaded from, not loading a level.
+    /// Defaults to "levels" in the current directory.
+    /// @param dir
+    void setLevelsDir(const std::filesystem::path& dir);
 
 
 #pragma region Level Control
@@ -62,14 +72,14 @@ public:
     /// Write the moves on the second line, oldest first.
     /// @param path 
     /// @return whether the stream is still in a good state.
-    bool save(const std::string& path) const;
+    bool save(const std::filesystem::path& path) const;
     /// @brief Open the file; return false if it didn't open.
     /// Read the index and the move line. A missing or empty second line means zero moves, not an error.
     /// Call loadLevel(index), then call move for each letter.
     /// @param path 
     /// @return If a letter is unknown or any move returns false, the save is corrupt: return false.
-    bool load(const std::string& path);
-    static bool deleteSave(const std::string& path);
+    bool load(const std::filesystem::path& path);
+    static bool deleteSave(const std::filesystem::path& path);
 #pragma endregion
 };
 

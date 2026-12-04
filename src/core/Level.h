@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <filesystem>
 #include <vector>
 #include <optional>
 #include <string>
@@ -37,11 +38,12 @@ class Level {
         Level():rows(0), cols(0), playerPosition(Position()) {};
         explicit Level(const std::vector<std::string>& lines);
 
-        bool loadFromFile(const std::string& path);
-        /// @brief form a level filepath given an index
-        /// @param idx 
-        /// @return filepath string
-        static std::string levelPath(int idx);
+        bool loadFromFile(const std::filesystem::path& path);
+        /// @brief form a level filepath given the levels folder and an index
+        /// @param dir folder that holds the level files
+        /// @param idx
+        /// @return filepath
+        static std::filesystem::path levelPath(const std::filesystem::path& dir, int idx);
 
         bool tryMove(Direction dir, Move& out);
         void undo(const Move& move);

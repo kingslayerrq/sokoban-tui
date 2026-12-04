@@ -1,7 +1,10 @@
 #include <iostream>
 #include <cstdlib>
+#include <filesystem>
 #include <ncurses.h>
 #include "core/Game.h"
+#include "core/Level.h"
+#include "platform/Paths.h"
 #include "ui/Screen.h"
 #include "ui/MenuScreen.h"
 #include "ui/PlayScreen.h"
@@ -23,10 +26,16 @@ Screen* nextScreen(Transition t, Game& game) {
 }
 
 int main() {
+    // resolve both locations once, so the game works from any current directory
+    const std::filesystem::path levelsDir = paths::findLevelsDir();
+    Game::SavePath = paths::saveFilePath();
+
     Game game;
+    game.setLevelsDir(levelsDir);
     bool loadedLvl0 = game.loadLevel(0);
     if (!loadedLvl0){
-        std::cerr << "Game Init failed \n";
+        std::cerr << "Game Init failed: could not load "
+                  << Level::levelPath(levelsDir, 0).string() << "\n";
         return EXIT_FAILURE;
     }
     

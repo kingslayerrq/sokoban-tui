@@ -3,16 +3,26 @@
 # is no real terminal: New Game, a few moves, undo, restart, save and return
 # to the menu, then Quit.
 #
+# The game is played twice, both times started from an unrelated directory, so
+# it has to find levels/ from its own location:
+#   1. repository layout: bin/sokoban with levels/ one folder up
+#   2. release-zip layout: sokoban and levels/ side by side, with blank lines
+#      appended to a level file, which the loader has to accept
+#
 # Fails if the game exits with an error (including a sanitizer report), does
-# not quit within the time limit, or leaves no save file behind.
+# not quit within the time limit, or leaves no save file in the per-user data
+# folder (redirected to a temporary directory through XDG_DATA_HOME).
 #
 # Linux only: uses util-linux `script`. Run from the repository root after
 # `make` (ideally `make SANITIZE=1`).
 
 set -euo pipefail
 
-GAME=${1:-./bin/sokoban}
-LOG=smoke-test.log
+GAME=$(realpath "${1:-./bin/sokoban}")
+LEVELS=$(realpath levels)
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
 
 # xterm sends these for the arrow keys once ncurses enables keypad mode.
 UP=$'\033OA'
@@ -21,7 +31,9 @@ RIGHT=$'\033OC'
 LEFT=$'\033OD'
 
 export TERM=xterm
-rm -f gamesave.txt "$LOG"
+export XDG_DATA_HOME="$WORK/data"
+SAVE="$XDG_DATA_HOME/sokoban-tui/gamesave.txt"
+LOG="$WORK/smoke-test.log"
 
 send_keys() {
   sleep 1                       # let ncurses take over the terminal first
@@ -37,28 +49,45 @@ send_keys() {
   sleep 1
 }
 
-status=0
-send_keys | timeout 30 script -qec "$GAME" /dev/null > "$LOG" 2>&1 || status=$?
+# play <label> <path to game>
+play() {
+  local label=$1 game=$2 status=0
+  rm -f "$SAVE" "$LOG"
 
-if [ "$status" -ne 0 ]; then
-  echo "FAIL: game exited with status $status (124 means it never quit)"
-  echo "----- terminal output -----"
-  cat -v "$LOG"
-  exit 1
-fi
+  send_keys | timeout 30 script -qec "$(printf '%q' "$game")" /dev/null > "$LOG" 2>&1 || status=$?
 
-if [ ! -f gamesave.txt ]; then
-  echo "FAIL: quitting to the menu did not write gamesave.txt"
-  exit 1
-fi
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL ($label): game exited with status $status (124 means it never quit)"
+    echo "----- terminal output -----"
+    cat -v "$LOG"
+    exit 1
+  fi
 
-if [ "$(head -n 1 gamesave.txt | tr -d '\r')" != "0" ]; then
-  echo "FAIL: expected the save to be on level index 0, got:"
-  cat gamesave.txt
-  exit 1
-fi
+  if [ ! -f "$SAVE" ]; then
+    echo "FAIL ($label): quitting to the menu did not write $SAVE"
+    exit 1
+  fi
 
-echo "PASS: played, saved and quit cleanly"
-echo "----- gamesave.txt -----"
-cat gamesave.txt
-rm -f gamesave.txt "$LOG"
+  if [ "$(head -n 1 "$SAVE" | tr -d '\r')" != "0" ]; then
+    echo "FAIL ($label): expected the save to be on level index 0, got:"
+    cat "$SAVE"
+    exit 1
+  fi
+
+  echo "PASS ($label): played, saved and quit cleanly"
+  echo "----- gamesave.txt -----"
+  cat "$SAVE"
+}
+
+# Release-zip layout, with trailing blank lines on the first level.
+mkdir "$WORK/zip"
+cp "$GAME" "$WORK/zip/sokoban"
+cp -r "$LEVELS" "$WORK/zip/levels"
+printf '\n\n' >> "$WORK/zip/levels/level0.txt"
+
+# Not the repository root: nothing here is called levels/.
+mkdir "$WORK/elsewhere"
+cd "$WORK/elsewhere"
+
+play "repository layout" "$GAME"
+play "release-zip layout" "$WORK/zip/sokoban"
