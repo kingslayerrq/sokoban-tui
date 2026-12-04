@@ -1,4 +1,4 @@
-# Sokoban - GDDI 590.01 final project
+# Sokoban TUI
 #
 #   make             build bin/sokoban (bin\sokoban.exe on Windows)
 #   make run         build, then start the game from the project root
