@@ -1,0 +1,130 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build all three platforms and publish them as a
+# GitHub Release.
+#
+# itch.io upload is off until both of these exist in the repository settings
+# (Settings > Secrets and variables > Actions):
+#   variable ITCH_TARGET     your-itch-username/your-game-slug
+#   secret   BUTLER_API_KEY  an API key from https://itch.io/user/settings/api-keys
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          # 22.04 on purpose: an older glibc runs on more Linux installs.
+          - os: ubuntu-22.04
+            name: linux-x64
+            shell: bash
+            make_args: LDFLAGS="-static-libstdc++ -static-libgcc"
+          - os: macos-latest
+            name: macos-arm64
+            shell: bash
+            make_args: ''
+          - os: windows-latest
+            name: windows-x64
+            shell: msys2 {0}
+            make_args: STATIC=1
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            zip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-ncurses
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - uses: actions/checkout@v7
+
+      - if: runner.os == 'Linux'
+        name: Install ncurses
+        run: sudo apt-get update && sudo apt-get install -y libncurses-dev
+
+      - name: Build
+        run: make ${{ matrix.make_args }}
+
+      - if: runner.os == 'Windows'
+        name: Check the exe needs no MSYS2 DLLs
+        run: bash .github/scripts/check-static-exe.sh bin/sokoban.exe
+
+      # The game looks for levels/ next to where it is started, so the zip
+      # holds one folder with the executable and levels/ side by side.
+      - name: Package
+        run: |
+          dir="sokoban-${{ github.ref_name }}-${{ matrix.name }}"
+          mkdir "$dir"
+          cp bin/sokoban* "$dir/"
+          cp -r levels README.md "$dir/"
+          zip -r "$dir.zip" "$dir"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: sokoban-*.zip
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/*.zip --title "$TAG" --generate-notes --verify-tag
+
+  itch:
+    name: itch.io
+    needs: build
+    if: vars.ITCH_TARGET != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Install butler
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+
+      - name: Push each platform to its channel
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          push() { ./butler/butler push dist/sokoban-*-"$1".zip "$ITCH_TARGET:$2" --userversion "$version"; }
+          push windows-x64 windows
+          push linux-x64   linux
+          push macos-arm64 mac
