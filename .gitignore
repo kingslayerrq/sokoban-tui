@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+build/
+
+# Written by the game
+gamesave.txt
+
+# Written by .github/scripts/smoke-test.sh
+smoke-test.log
+
+# Editors and OS
+.vscode/
+.DS_Store

@@ -1,0 +1,4 @@
+# Windows checkouts convert text files to CRLF by default, which breaks
+# anything a POSIX shell has to read. Keep these as LF everywhere.
+*.sh     text eol=lf
+Makefile text eol=lf
