@@ -1,4 +1,6 @@
-# Windows checkouts convert text files to CRLF by default, which breaks
-# anything a POSIX shell has to read. Keep these as LF everywhere.
+# Normalize all text files to LF across macOS, Linux, and Windows (MSYS2)
+* text=auto eol=lf
+
+# Explicitly guarantee LF for POSIX scripts and build files
 *.sh     text eol=lf
 Makefile text eol=lf
