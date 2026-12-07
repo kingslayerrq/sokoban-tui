@@ -10,5 +10,7 @@ gamesave.txt
 smoke-test.log
 
 # Editors and OS
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .DS_Store
