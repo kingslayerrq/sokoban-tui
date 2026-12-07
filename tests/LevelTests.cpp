@@ -9,7 +9,7 @@ TEST(LevelMapTest, Validate) {
     const std::filesystem::path path = std::filesystem::path(SOKOBAN_LEVELS_DIR) / "level3.txt";
     std::ifstream file(path);
 
-    ASSERT_TRUE(file.is_open()) << "Error: Could not open file: " << path;
+    EXPECT_TRUE(file.is_open()) << "Error: Could not open file: " << path;
 
     std::string line;
     std::vector<std::string> contents;
@@ -19,8 +19,8 @@ TEST(LevelMapTest, Validate) {
         {
             line.pop_back();
         }
-
+        std::cout << line << std::endl;
         contents.push_back(std::move(line));
     }
-    ASSERT_TRUE(Level::validate(contents));
+    ASSERT_EQ(Level::validate(contents), LevelFileErrorCode::None);
 }

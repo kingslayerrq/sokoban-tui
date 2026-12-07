@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <filesystem>
+#include <sys/stat.h>
 #include <vector>
 #include <optional>
 #include <string>
@@ -13,6 +14,47 @@ enum class Tile {
     Goal,
     OOB
 };
+
+enum class LevelFileErrorCode {
+    WrongFileExt,
+    RowCount,
+    ColCount,
+    InvalidChar,
+    PlayerCount,
+    BoxCount,
+    BoxGoalMismatch,
+    GridLeak,
+    UnreachableBox,
+    UnreachableGoal,
+    None
+};
+
+inline std::ostream& operator<<(std::ostream& os, LevelFileErrorCode error) {
+    switch (error) {
+        case LevelFileErrorCode::WrongFileExt:
+            return os << "Level file has Wrong File Extension";
+        case LevelFileErrorCode::BoxCount:
+            return os << "Level has Invalid Box count";
+        case LevelFileErrorCode::RowCount:
+            return os << "Level has Invalid Row count";
+        case LevelFileErrorCode::ColCount:
+            return os << "Level has Invalid Col count";
+        case LevelFileErrorCode::InvalidChar:
+            return os << "Level file contains Invalid Character";
+        case LevelFileErrorCode::PlayerCount:
+            return os << "Player count is not 1";
+        case LevelFileErrorCode::UnreachableBox:
+            return os << "Level has unreachable boxes from player";
+        case LevelFileErrorCode::UnreachableGoal:
+            return os << "Level has unreachable goal tiles from player";
+        case LevelFileErrorCode::GridLeak:
+            return os << "Level has leak";
+        case LevelFileErrorCode::None:
+            return os << "Level is Complete";
+        default:
+            return os << "UNHANDLED CASE";
+    }
+}
 
 inline std::ostream& operator<<(std::ostream& os, Tile tile) {
     switch (tile) {
@@ -39,6 +81,7 @@ class Level {
 
     public:
         Level():rows(0), cols(0), playerPosition(Position()) {};
+        /// @brief construct a level with vector<string>
         explicit Level(const std::vector<std::string>& lines);
 
         bool loadFromFile(const std::filesystem::path& path);
@@ -63,13 +106,15 @@ class Level {
         bool hasBoxAt(const Position& pos) const;
         bool isSolved() const;
 
-        static bool validate(const std::vector<std::string>& lines);
-        /// @brief floodfill algo to find leaks
+        static LevelFileErrorCode validate(const std::vector<std::string>& lines);
+        /// @brief floodfill algo to find errors
         /// @param lines 
         /// @param r 
         /// @param c 
-        /// @return whether there is a leak
-        static bool floodfill(const std::vector<std::string>& lines, std::size_t r, std::size_t c);
+        /// @param totalBoxCount boxcount parsed from the entire file
+        /// @param totalGoalCount goalcount parsed from the entire file
+        /// @return LevelFileErrorCode
+        static LevelFileErrorCode floodfill(const std::vector<std::string>& lines, std::size_t r, std::size_t c, int totalBoxCount, int totalGoalCount);
 
     private:
         /// @brief Validate and builds the level, called by constructor

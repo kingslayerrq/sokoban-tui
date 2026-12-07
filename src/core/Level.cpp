@@ -5,6 +5,7 @@
 #include <cassert>
 #include <sstream>
 #include <filesystem>
+#include <vector>
 
 #pragma region Helpers
 
@@ -34,12 +35,14 @@ void Level::resetLevel()
     playerPosition = Position();
 }
 
-bool Level::validate(const std::vector<std::string> &lines)
+
+
+LevelFileErrorCode Level::validate(const std::vector<std::string> &lines)
 {
     std::size_t r = lines.size();
     std::size_t c = 0;
     if (r < 4)
-        return false;
+        return LevelFileErrorCode::RowCount;
 
     int goalCount = 0;
     int boxCount = 0;
@@ -51,7 +54,7 @@ bool Level::validate(const std::vector<std::string> &lines)
         size_t len = lines[i].length();
         c = std::max(c, len);
         if (len < 4)
-            return false;
+            return LevelFileErrorCode::ColCount;
         for (size_t j = 0; j < len; ++j)
         {
             const auto& ch = lines[i][j];
@@ -69,7 +72,7 @@ bool Level::validate(const std::vector<std::string> &lines)
                 break;
             case '@':
                 ++playerCount;
-                if (playerCount > 1) return false;
+                if (playerCount > 1) return LevelFileErrorCode::PlayerCount;
                 playerPos = Position(i, j);
                 break;
             case '+':
@@ -81,23 +84,28 @@ bool Level::validate(const std::vector<std::string> &lines)
             case 'X':
                 break;
             default:
-                return false;
+                return LevelFileErrorCode::InvalidChar;
             }
         }
     }
 
-    if (playerCount != 1 || boxCount < 1 || boxCount != goalCount) return false;
+    if (playerCount != 1) return LevelFileErrorCode::PlayerCount;
+    if (boxCount < 1) return LevelFileErrorCode::BoxCount;
+    if (boxCount != goalCount) return LevelFileErrorCode::BoxGoalMismatch;
 
     // floodfill from player
     assert(playerCount == 1);
-    return floodfill(lines, static_cast<std::size_t>(playerPos.getRow()), static_cast<std::size_t>(playerPos.getCol()));
+    return floodfill(lines, static_cast<std::size_t>(playerPos.getRow()), static_cast<std::size_t>(playerPos.getCol()), boxCount, goalCount);
 }
 
-void floodfillHelper(const std::vector<std::string>& lines, std::size_t r, std::size_t c, int& floodfilledBoxCount, int& floodfilledGoalCount, bool& hasLeak) {
-    if ( r >= lines.size() || c >= lines[0].size()) {
+void floodfillHelper(const std::vector<std::string>& lines, std::size_t r, std::size_t c, int& floodfilledBoxCount, int& floodfilledGoalCount, bool& hasLeak, std::vector<int>& visited) {
+    if ( r >= lines.size() || c >= lines[0].size() || r == 0 || c == 0) {
         return;
     }
     if (hasLeak) return;
+    if (visited[r * lines[0].size() + c]) return;
+
+    visited[r * lines[0].size() + c] = 1;
 
     const char& ch = lines[r][c];
     switch (ch)
@@ -124,26 +132,31 @@ void floodfillHelper(const std::vector<std::string>& lines, std::size_t r, std::
         hasLeak = true;
         break;
     default:
-        // ?? set hasLeak to true
         hasLeak = true;
         return;    
     }
 
     // flood 4 direction
-    floodfillHelper(lines, r - 1, c, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
-    floodfillHelper(lines, r, c - 1, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
-    floodfillHelper(lines, r + 1, c, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
-    floodfillHelper(lines, r, c + 1, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
+    floodfillHelper(lines, r - 1, c, floodfilledBoxCount, floodfilledGoalCount, hasLeak, visited);
+    floodfillHelper(lines, r, c - 1, floodfilledBoxCount, floodfilledGoalCount, hasLeak, visited);
+    floodfillHelper(lines, r + 1, c, floodfilledBoxCount, floodfilledGoalCount, hasLeak, visited);
+    floodfillHelper(lines, r, c + 1, floodfilledBoxCount, floodfilledGoalCount, hasLeak, visited);
     return;
 }
-bool Level::floodfill(const std::vector<std::string>& lines, std::size_t r, std::size_t c) {
+LevelFileErrorCode Level::floodfill(const std::vector<std::string>& lines, std::size_t r, std::size_t c, int totalBoxCount, int totalGoalCount) {
     assert(lines[r][c] == '@' || lines[r][c] == '+');
-    int ffBoxCount = 0;
-    int ffGoalCount = 0;
+    int ffReachableBoxCount = 0;
+    int ffReachableGoalCount = 0;
     bool hasLeak = false;
-    floodfillHelper(lines, r, c, ffBoxCount, ffGoalCount, hasLeak);
-
-    return hasLeak;
+    int rows = lines.size();
+    int cols = lines[0].size();
+    std::vector<int> visited(rows * cols, 0);
+    floodfillHelper(lines, r, c, ffReachableBoxCount, ffReachableGoalCount, hasLeak, visited);
+    
+    if (hasLeak) return LevelFileErrorCode::GridLeak;
+    if (ffReachableBoxCount != totalBoxCount) return LevelFileErrorCode::UnreachableBox;
+    if (ffReachableGoalCount != totalGoalCount) return LevelFileErrorCode::UnreachableGoal;
+    return LevelFileErrorCode::None;
 }
 
 bool Level::parse(const std::vector<std::string> &lines)
@@ -152,42 +165,28 @@ bool Level::parse(const std::vector<std::string> &lines)
 
     if (lines.empty())
         return false;
-    std::istringstream iss(lines[0]);
-    int r, c;
-    if (!(iss >> r >> c) || r <= 0 || c <= 0)
+    
+    LevelFileErrorCode err =  validate(lines);
+
+    if (err != LevelFileErrorCode::None) {
         return false;
-    // header line + r rows
-    const std::size_t expectedLines = static_cast<std::size_t>(r) + 1;
-    if (lines.size() < expectedLines)
-        return false;
-    // anything after the last row must be blank, e.g. a trailing empty line
-    for (std::size_t i = expectedLines; i < lines.size(); ++i)
-    {
-        if (lines[i].find_first_not_of(" \t") != std::string::npos)
-            return false;
     }
 
-    bool isValid = true;
-    int playerCount = 0;
-    int boxCount = 0;
-    int goalCount = 0;
-
     // set dimension
-    rows = r;
-    cols = c;
+    rows = static_cast<int>(lines.size());
+    cols = static_cast<int>(lines[0].size());
 
-    // init grid with Walls
+    // init grid with OOB
     grid.assign(static_cast<std::size_t>(rows * cols), Tile::OOB);
 
-    for (int i = 1; i <= rows; ++i)
+    // map each char into the grid
+    for (int i = 0; i < rows; ++i)
     {
         const std::string &line = lines[static_cast<std::size_t>(i)];
         for (int j = 0; j < cols; ++j)
         {
-            if (static_cast<std::size_t>(j) < line.size())
-            {
-                char ch = line[static_cast<std::size_t>(j)];
-                Position pos(i - 1, j);
+            char ch = line[static_cast<std::size_t>(j)];
+                Position pos(i, j);
                 std::size_t idx = gridIndex(pos);
 
                 switch (ch)
@@ -200,51 +199,32 @@ bool Level::parse(const std::vector<std::string> &lines)
                     break;
                 case '.':
                     grid[idx] = Tile::Goal;
-                    ++goalCount;
                     break;
                 case '$':
                     grid[idx] = Tile::Floor;
                     boxPositions.push_back(pos);
-                    ++boxCount;
                     break;
                 case '*':
                     grid[idx] = Tile::Goal;
                     boxPositions.push_back(pos);
-                    ++goalCount;
-                    ++boxCount;
                     break;
                 case '@':
                     grid[idx] = Tile::Floor;
                     playerPosition = pos;
-                    ++playerCount;
                     break;
                 case '+':
                     grid[idx] = Tile::Goal;
                     playerPosition = pos;
-                    ++goalCount;
-                    ++playerCount;
                     break;
                 case 'X':
                     grid[idx] = Tile::OOB;
                     break;
                 default:
-                    // std::cout << "Symbol " << ch << " can't be processed." << std::endl;
-                    isValid = false;
                     break;
                 }
-            }
         }
     }
-    // 1 player, same box & goal, gt 1 boxes
-    if (isValid && playerCount == 1 && boxCount > 0 && boxCount == goalCount)
-    {
-        return true;
-    }
-    else
-    {
-        resetLevel();
-        return false;
-    }
+    return true;
 }
 
 #pragma endregion

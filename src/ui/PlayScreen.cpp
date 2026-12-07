@@ -68,26 +68,29 @@ char PlayScreen::posToChar(const Position& pos) const {
     Tile tile = level.getTileAt(pos);
     if (isPlayer) {
         if (tile == Tile::Goal) {
-            return 'P';
+            return '+';
         }
-        return 'p';
+        return '@';
     }
     else if (isBox) {
         if (tile == Tile::Goal) {
             return '*';
         }
-        return 'b';
+        return '$';
     }
     else {
         if (tile == Tile::Goal) {
-            return 'G';
+            return '.';
         }
         else if (tile == Tile::Floor)
         {
             return ' ';
         }
-        else {
+        else if (tile == Tile::Wall) {
             return '#';
+        }
+        else {
+            return 'X';
         }
     }
 }
