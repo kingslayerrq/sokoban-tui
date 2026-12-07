@@ -1,0 +1,44 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug",
+      "description": "Everyday build with the unit tests: build/sokoban",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "release",
+      "displayName": "Release",
+      "description": "Optimised, no asserts, no tests: build-release/sokoban",
+      "binaryDir": "${sourceDir}/build-release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BUILD_TESTING": "OFF" }
+    },
+    {
+      "name": "sanitize",
+      "displayName": "Sanitizers",
+      "description": "macOS/Linux: Debug with AddressSanitizer and UBSan: build-sanitize/sokoban",
+      "binaryDir": "${sourceDir}/build-sanitize",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "SANITIZE": "ON" }
+    },
+    {
+      "name": "static",
+      "displayName": "Static release",
+      "description": "Windows: a Release .exe that runs without MSYS2: build-static/sokoban.exe",
+      "binaryDir": "${sourceDir}/build-static",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "STATIC": "ON", "BUILD_TESTING": "OFF" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "sanitize", "configurePreset": "sanitize" },
+    { "name": "static", "configurePreset": "static" }
+  ],
+  "testPresets": [
+    { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
+    { "name": "sanitize", "configurePreset": "sanitize", "output": { "outputOnFailure": true } }
+  ]
+}

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux (make, sanitizers, smoke test)
+    name: Linux (sanitizers, unit tests, smoke test)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,26 +23,43 @@ jobs:
       - name: Install ncurses
         run: sudo apt-get update && sudo apt-get install -y libncurses-dev
 
-      # The Makefile owns CXXFLAGS, so -Werror rides along on the compiler name.
-      - name: Build with warnings as errors
-        run: make CXX="g++ -Werror"
+      - name: Build with sanitizers, warnings as errors
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug -DSANITIZE=ON -DWERROR=ON
+          cmake --build build --parallel
 
-      - name: Rebuild with AddressSanitizer and UBSan
-        run: make clean && make SANITIZE=1
+      - name: Run the unit tests
+        run: ctest --test-dir build --output-on-failure
 
       - name: Play through a pseudo-terminal
-        run: bash .github/scripts/smoke-test.sh
+        run: bash .github/scripts/smoke-test.sh build/sokoban
+
+      # The same flags as the released binary. Release defines NDEBUG, which
+      # removes every assert, and optimising finds warnings Debug does not.
+      - name: Release build, warnings as errors
+        run: |
+          cmake -B build-release -DCMAKE_BUILD_TYPE=Release -DSTATIC=ON -DWERROR=ON -DBUILD_TESTING=OFF
+          cmake --build build-release --parallel
+
+      - name: Play the release build
+        run: bash .github/scripts/smoke-test.sh build-release/sokoban
 
   macos:
-    name: macOS (make)
+    name: macOS (sanitizers, unit tests)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Build
-        run: make
+
+      - name: Build with sanitizers
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug -DSANITIZE=ON
+          cmake --build build --parallel
+
+      - name: Run the unit tests
+        run: ctest --test-dir build --output-on-failure
 
   windows:
-    name: Windows (MSYS2 UCRT64, static)
+    name: Windows (MSYS2 UCRT64, static, unit tests)
     runs-on: windows-latest
     defaults:
       run:
@@ -53,30 +70,28 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
-            make
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-ncurses
             mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
 
       - uses: actions/checkout@v7
 
-      - name: Build
-        run: make STATIC=1
+      - name: Static release build
+        run: |
+          cmake -B build-static -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTATIC=ON -DBUILD_TESTING=OFF
+          cmake --build build-static
 
       - name: Check the exe needs no MSYS2 DLLs
-        run: bash .github/scripts/check-static-exe.sh bin/sokoban.exe
+        run: bash .github/scripts/check-static-exe.sh build-static/sokoban.exe
 
-  cmake:
-    name: Linux (CMake)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      # MinGW has no sanitizers; the Debug build turns on libstdc++'s own
+      # bounds checks instead (see CMakeLists.txt).
+      - name: Debug build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build
 
-      - name: Install ncurses
-        run: sudo apt-get update && sudo apt-get install -y libncurses-dev
-
-      - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build
+      - name: Run the unit tests
+        run: ctest --test-dir build --output-on-failure

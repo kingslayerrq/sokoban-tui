@@ -5,7 +5,7 @@
 #
 # The game is played twice, both times started from an unrelated directory, so
 # it has to find levels/ from its own location:
-#   1. repository layout: bin/sokoban with levels/ one folder up
+#   1. repository layout: build/sokoban with levels/ one folder up
 #   2. release-zip layout: sokoban and levels/ side by side, with blank lines
 #      appended to a level file, which the loader has to accept
 #
@@ -14,11 +14,12 @@
 # folder (redirected to a temporary directory through XDG_DATA_HOME).
 #
 # Linux only: uses util-linux `script`. Run from the repository root after
-# `make` (ideally `make SANITIZE=1`).
+# building (ideally with -DSANITIZE=ON). The argument is the game to play,
+# build/sokoban if left out; it must sit one folder below the repository root.
 
 set -euo pipefail
 
-GAME=$(realpath "${1:-./bin/sokoban}")
+GAME=$(realpath "${1:-./build/sokoban}")
 LEVELS=$(realpath levels)
 
 WORK=$(mktemp -d)

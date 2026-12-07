@@ -1,7 +1,9 @@
 # Build output
-bin/
-obj/
 build/
+build-*/
+
+# Machine-specific CMake presets
+CMakeUserPresets.json
 
 # Written by the game
 gamesave.txt

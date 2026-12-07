@@ -1,10 +1,10 @@
 #include "Level.h"
+#include <algorithm>
 #include <fstream>
 #include <cstddef>
 #include <cassert>
 #include <sstream>
 #include <filesystem>
-
 
 #pragma region Helpers
 
@@ -32,6 +32,118 @@ void Level::resetLevel()
     grid.clear();
     boxPositions.clear();
     playerPosition = Position();
+}
+
+bool Level::validate(const std::vector<std::string> &lines)
+{
+    std::size_t r = lines.size();
+    std::size_t c = 0;
+    if (r < 4)
+        return false;
+
+    int goalCount = 0;
+    int boxCount = 0;
+    int playerCount = 0;
+    Position playerPos;
+
+    for (size_t i = 0; i < r; ++i)
+    {
+        size_t len = lines[i].length();
+        c = std::max(c, len);
+        if (len < 4)
+            return false;
+        for (size_t j = 0; j < len; ++j)
+        {
+            const auto& ch = lines[i][j];
+            switch (ch)
+            {
+            case '.':
+                ++goalCount;
+                break;
+            case '$':
+                ++boxCount;
+                break;
+            case '*':
+                ++goalCount;
+                ++boxCount;
+                break;
+            case '@':
+                ++playerCount;
+                if (playerCount > 1) return false;
+                playerPos = Position(i, j);
+                break;
+            case '+':
+                ++goalCount;
+                ++playerCount;
+                break;
+            case '#':
+            case ' ':
+            case 'X':
+                break;
+            default:
+                return false;
+            }
+        }
+    }
+
+    if (playerCount != 1 || boxCount < 1 || boxCount != goalCount) return false;
+
+    // floodfill from player
+    assert(playerCount == 1);
+    return floodfill(lines, static_cast<std::size_t>(playerPos.getRow()), static_cast<std::size_t>(playerPos.getCol()));
+}
+
+void floodfillHelper(const std::vector<std::string>& lines, std::size_t r, std::size_t c, int& floodfilledBoxCount, int& floodfilledGoalCount, bool& hasLeak) {
+    if ( r >= lines.size() || c >= lines[0].size()) {
+        return;
+    }
+    if (hasLeak) return;
+
+    const char& ch = lines[r][c];
+    switch (ch)
+    {
+    case '#':
+        return;
+    case '$':
+        ++floodfilledBoxCount;
+        break;
+    case '.':
+        ++floodfilledGoalCount;
+        break;
+    case '*':
+        ++floodfilledBoxCount;
+        ++floodfilledGoalCount;
+        break;
+    case '+':
+        ++floodfilledGoalCount;
+        break;
+    case '@':
+    case ' ':
+        break;
+    case 'X':
+        hasLeak = true;
+        break;
+    default:
+        // ?? set hasLeak to true
+        hasLeak = true;
+        return;    
+    }
+
+    // flood 4 direction
+    floodfillHelper(lines, r - 1, c, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
+    floodfillHelper(lines, r, c - 1, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
+    floodfillHelper(lines, r + 1, c, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
+    floodfillHelper(lines, r, c + 1, floodfilledBoxCount, floodfilledGoalCount, hasLeak);
+    return;
+}
+bool Level::floodfill(const std::vector<std::string>& lines, std::size_t r, std::size_t c) {
+    assert(lines[r][c] == '@' || lines[r][c] == '+');
+    int ffBoxCount = 0;
+    int ffGoalCount = 0;
+    bool hasLeak = false;
+    floodfillHelper(lines, r, c, ffBoxCount, ffGoalCount, hasLeak);
+
+    return hasLeak;
 }
 
 bool Level::parse(const std::vector<std::string> &lines)
@@ -65,7 +177,7 @@ bool Level::parse(const std::vector<std::string> &lines)
     cols = c;
 
     // init grid with Walls
-    grid.assign(static_cast<std::size_t>(rows * cols), Tile::Wall);
+    grid.assign(static_cast<std::size_t>(rows * cols), Tile::OOB);
 
     for (int i = 1; i <= rows; ++i)
     {
@@ -86,11 +198,11 @@ bool Level::parse(const std::vector<std::string> &lines)
                 case ' ':
                     grid[idx] = Tile::Floor;
                     break;
-                case 'G':
+                case '.':
                     grid[idx] = Tile::Goal;
                     ++goalCount;
                     break;
-                case 'b':
+                case '$':
                     grid[idx] = Tile::Floor;
                     boxPositions.push_back(pos);
                     ++boxCount;
@@ -101,16 +213,19 @@ bool Level::parse(const std::vector<std::string> &lines)
                     ++goalCount;
                     ++boxCount;
                     break;
-                case 'p':
+                case '@':
                     grid[idx] = Tile::Floor;
                     playerPosition = pos;
                     ++playerCount;
                     break;
-                case 'P':
+                case '+':
                     grid[idx] = Tile::Goal;
                     playerPosition = pos;
                     ++goalCount;
                     ++playerCount;
+                    break;
+                case 'X':
+                    grid[idx] = Tile::OOB;
                     break;
                 default:
                     // std::cout << "Symbol " << ch << " can't be processed." << std::endl;
@@ -162,7 +277,7 @@ Tile Level::getTileAt(const Position &pos) const
     }
     else
     {
-        return Tile::Wall;
+        return Tile::OOB;
     }
 }
 
@@ -176,7 +291,8 @@ bool Level::hasBoxAt(const Position &pos) const
 bool Level::isSolved() const
 {
     // false on empty level
-    if (boxPositions.size() < 1) return false;
+    if (boxPositions.size() < 1)
+        return false;
     for (std::size_t i = 0; i < boxPositions.size(); ++i)
     {
         const Position &pos = boxPositions[i];
@@ -216,13 +332,15 @@ bool Level::loadFromFile(const std::filesystem::path &path)
 };
 
 // !! omit static
-std::filesystem::path Level::levelPath(const std::filesystem::path &dir, int idx) {
+std::filesystem::path Level::levelPath(const std::filesystem::path &dir, int idx)
+{
     return dir / ("level" + std::to_string(idx) + ".txt");
 }
 
 bool Level::tryMove(Direction dir, Move &out)
 {
-    if (dir == Direction::None) return false;
+    if (dir == Direction::None)
+        return false;
 
     Position moveIntoPosition = playerPosition + toDelta(dir);
     Tile targetTile = getTileAt(moveIntoPosition);

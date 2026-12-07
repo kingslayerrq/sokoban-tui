@@ -107,44 +107,74 @@ The save file is kept per user, outside the game folder:
 
 ## Building from source
 
-Requirements: a C++17 compiler (`g++` or `clang++`), GNU `make`, and the ncurses
-development library.
+Requirements: a C++17 compiler (`g++` or `clang++`), [CMake](https://cmake.org)
+3.16 or newer, and the ncurses development library.
 
 | Platform | Setup |
 |---|---|
-| macOS | Xcode command line tools (`xcode-select --install`); ncurses ships with the system |
-| Linux (Debian/Ubuntu) | `sudo apt install build-essential libncurses-dev` |
-| Windows | [MSYS2](https://www.msys2.org), then in the UCRT64 shell: `pacman -S make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-ncurses mingw-w64-ucrt-x86_64-pkgconf` |
+| macOS | Xcode command line tools (`xcode-select --install`) and CMake (`brew install cmake`); ncurses ships with the system |
+| Linux (Debian/Ubuntu) | `sudo apt install build-essential cmake libncurses-dev` |
+| Windows | [MSYS2](https://www.msys2.org), then in the UCRT64 shell: `pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-ncurses mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja` |
 
 Then, from the repository root:
 
 ```
-make          # build bin/sokoban (bin\sokoban.exe on Windows)
-make run      # build and start the game
-make clean    # remove obj/ and bin/
+cmake -B build                      # configure, once
+cmake --build build                 # build build/sokoban (build\sokoban.exe on Windows)
+cmake --build build --target run    # build and start the game
 ```
 
+Delete `build/` to start again from scratch.
+
+Options go on the first command, for example `cmake -B build -DSANITIZE=ON`:
+
+| Option | Effect |
+|---|---|
+| `-DCMAKE_BUILD_TYPE=Release` | optimised and without asserts; the default is `Debug` |
+| `-DSANITIZE=ON` | macOS/Linux: AddressSanitizer and UndefinedBehaviorSanitizer |
+| `-DSTATIC=ON` | Windows: link everything statically, giving an `.exe` that runs on a machine without MSYS2. Linux: link the C++ runtime statically |
+| `-DWERROR=ON` | compiler warnings are errors |
+| `-DBUILD_TESTING=OFF` | leave out the unit tests |
+
+`CMakePresets.json` names the common combinations (`debug`, `release`,
+`sanitize`, `static`) for CMake 3.21 or newer: `cmake --preset debug`, then
+`cmake --build --preset debug`.
+
 The game looks for `levels/` next to the executable, then one folder above it
-(which is where `bin/sokoban` finds the repository's `levels/`), then in the
-current directory.
+(which is where `build/sokoban` finds the repository's `levels/`), then in the
+current directory. So keep the build folder directly inside the repository.
 
 Windows notes:
 
 - Build from the MSYS2 UCRT64 shell, or from PowerShell/cmd with
-  `C:\msys64\ucrt64\bin` on `PATH` (use `mingw32-make` there if `make` is not
-  installed). Git Bash is not supported: it puts its own, older runtime DLLs
-  ahead of the compiler's.
-- Play in Windows Terminal, PowerShell or cmd.
-- `make STATIC=1` links everything statically, giving an `.exe` that runs on a
-  machine without MSYS2.
+  `C:\msys64\ucrt64\bin` on `PATH`. Git Bash is not supported: it puts its own,
+  older runtime DLLs ahead of the compiler's.
+- Play in Windows Terminal, PowerShell or cmd. Outside the MSYS2 shell, a
+  build without `-DSTATIC=ON` needs `C:\msys64\ucrt64\bin` on `PATH` to start.
 
-A `CMakeLists.txt` is also provided as an alternative to the Makefile.
+### Unit tests
+
+The tests use [GoogleTest](https://github.com/google/googletest), which CMake
+downloads into the build folder on first use. Every `tests/*.cpp` is compiled
+into one executable, `sokoban_tests`, that links only the game rules in
+`src/core`, so it needs no terminal. The default build includes them:
+
+```
+cmake -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+- macOS/Linux: add `-DSANITIZE=ON` to the first command to run the tests under
+  AddressSanitizer and UndefinedBehaviorSanitizer.
+- `build/sokoban_tests --gtest_filter='Level*'` runs a subset.
 
 ### Checking for memory leaks
 
-- Linux: `make clean && make SANITIZE=1 && make run` builds with AddressSanitizer
-  (which includes leak detection) and UndefinedBehaviorSanitizer.
-- macOS: `make && leaks --atExit -- ./bin/sokoban`.
+- Linux: `cmake -B build-sanitize -DSANITIZE=ON && cmake --build build-sanitize --target run`
+  builds with AddressSanitizer (which includes leak detection) and
+  UndefinedBehaviorSanitizer, then starts the game.
+- macOS: `cmake -B build && cmake --build build && leaks --atExit -- ./build/sokoban`.
 
 ## Project layout
 
@@ -153,7 +183,9 @@ src/core/   game rules, no ncurses: Position, Level, Move, LinkedStack, Game
 src/ui/     ncurses screens: Screen (abstract), MenuScreen, PlayScreen, WinScreen
 src/platform/  where the levels folder and the save file live on each OS
 src/main.cpp
+tests/      unit tests for src/core (GoogleTest)
 levels/     level files
+CMakeLists.txt, CMakePresets.json   the build
 .github/    CI and release workflows, and the scripts they run
 ```
 
@@ -181,13 +213,15 @@ levels/     level files
 
 ## Continuous integration
 
-Every push and pull request is built on Linux, macOS and Windows (MSYS2 UCRT64),
-and with CMake. On Linux the game is also built with AddressSanitizer and
-UndefinedBehaviorSanitizer and played through a pseudo-terminal by
-`.github/scripts/smoke-test.sh`: new game, a few moves, undo, restart, save and
-quit, started from an unrelated directory in both the repository layout and the
-release-zip layout. Pushing a `v*` tag builds all three platforms and publishes them as a
-release.
+Every push and pull request is built with CMake on Linux, macOS and Windows
+(MSYS2 UCRT64), and the unit tests are run on all three, under AddressSanitizer
+and UndefinedBehaviorSanitizer on Linux and macOS. On Linux, warnings are
+errors, and both the sanitizer build and the release build are played through a
+pseudo-terminal by `.github/scripts/smoke-test.sh`: new game, a few moves, undo,
+restart, save and quit, started from an unrelated directory in both the
+repository layout and the release-zip layout. On Windows the static `.exe` is
+checked to need no MSYS2 DLLs. Pushing a `v*` tag builds all three platforms and
+publishes them as a release.
 
 ## About
 

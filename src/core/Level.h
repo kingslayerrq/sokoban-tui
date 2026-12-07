@@ -10,7 +10,8 @@
 enum class Tile {
     Floor,
     Wall,
-    Goal
+    Goal,
+    OOB
 };
 
 inline std::ostream& operator<<(std::ostream& os, Tile tile) {
@@ -21,6 +22,8 @@ inline std::ostream& operator<<(std::ostream& os, Tile tile) {
             return os << "Wall";
         case Tile::Goal:  
             return os << "Goal";
+        case Tile::OOB:
+            return os << "Out of Bounds";
         default:          
             return os << "Unknown";
     }
@@ -60,11 +63,20 @@ class Level {
         bool hasBoxAt(const Position& pos) const;
         bool isSolved() const;
 
+        static bool validate(const std::vector<std::string>& lines);
+        /// @brief floodfill algo to find leaks
+        /// @param lines 
+        /// @param r 
+        /// @param c 
+        /// @return whether there is a leak
+        static bool floodfill(const std::vector<std::string>& lines, std::size_t r, std::size_t c);
+
     private:
         /// @brief Validate and builds the level, called by constructor
         /// @param lines 
         /// @return if the input is valid level and builds it
         bool parse(const std::vector<std::string>& lines);
+        /// @brief set rows, cols = 0, clear grid, boxPositions, playerPosition
         void resetLevel();
         /// @brief Take a position and convert to grid index
         /// @param pos reference to a Position constant

@@ -1,6 +1,5 @@
 # Normalize all text files to LF across macOS, Linux, and Windows (MSYS2)
 * text=auto eol=lf
 
-# Explicitly guarantee LF for POSIX scripts and build files
+# Explicitly guarantee LF for POSIX scripts
 *.sh     text eol=lf
-Makefile text eol=lf

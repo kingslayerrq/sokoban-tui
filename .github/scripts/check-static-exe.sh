@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that a Windows exe built with `make STATIC=1` only needs DLLs that
+# Checks that a Windows exe built with -DSTATIC=ON only needs DLLs that
 # ship with Windows, so it runs on a machine without MSYS2.
 
 set -euo pipefail
