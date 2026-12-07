@@ -11,6 +11,9 @@ gamesave.txt
 # Written by .github/scripts/smoke-test.sh
 smoke-test.log
 
+# clangd's index
+.cache/
+
 # Editors and OS
 .vscode/*
 !.vscode/settings.json

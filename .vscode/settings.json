@@ -1,3 +1,12 @@
 {
-  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools"
+  // clangd provides IntelliSense; the Microsoft C/C++ extension stays
+  // installed for debugging only.
+  "C_Cpp.intelliSenseEngine": "disabled",
+
+  // clangd reads build/compile_commands.json, written by `cmake --preset debug`.
+  // --query-driver lets it ask the compiler named there for its own header
+  // paths, which MinGW g++ on Windows needs.
+  "clangd.arguments": [
+    "--query-driver=**/bin/g++*,**/bin/c++*,**/bin/clang++*"
+  ]
 }
