@@ -1,6 +1,7 @@
 # Build output
 build/
 build-*/
+cmake-build-*/
 
 # Machine-specific CMake presets
 CMakeUserPresets.json
@@ -18,4 +19,5 @@ smoke-test.log
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+.idea/
 .DS_Store
